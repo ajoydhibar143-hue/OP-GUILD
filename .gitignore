@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+data/db.json
+data/inbox/*
+!data/inbox/.gitkeep
+data/processed/*
+!data/processed/.gitkeep

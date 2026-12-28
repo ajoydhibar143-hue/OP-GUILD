@@ -1,0 +1,14 @@
+{
+  "name": "op-guild-glory-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CSV-based OP GUILD Glory Tracker dashboard",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  }
+}

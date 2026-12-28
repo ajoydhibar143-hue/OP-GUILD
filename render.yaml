@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: op-guild-glory-tracker
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: ADMIN_KEY
+        sync: false
