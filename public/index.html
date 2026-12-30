@@ -1,57 +1,79 @@
-<!doctype html>
-<html lang="bn">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>OP GUILD | Glory Tracker</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <header class="top">
-    <div class="brand"><span class="logo">OP</span><div><h1>OP GUILD</h1><p>GLORY TRACKER</p></div></div>
-    <span class="live"><i></i> TRACKER ONLINE</span>
-  </header>
-  <main>
-    <section class="hero">
-      <p class="eyebrow">OFFICIAL GUILD DASHBOARD</p>
-      <h2>GLORY <span>LEADERBOARD</span></h2>
-      <p class="muted">CSV আপলোড করে Guild-এর Glory আপডেট দেখো।</p>
-      <div class="stats">
-        <div class="stat"><small>TOTAL PLAYERS</small><strong id="total">0</strong></div>
-        <div class="stat"><small>GROUP 1</small><strong id="g1count">0 / 4</strong></div>
-        <div class="stat"><small>GROUP 2</small><strong id="g2count">0 / 4</strong></div>
-      </div>
-    </section>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString("en-IN");
 
-    <section class="panel">
-      <div class="section-head"><div><p class="eyebrow">TOP PERFORMANCE</p><h3>Overall Leaderboard</h3></div><button id="refresh">Refresh</button></div>
-      <div class="table-wrap"><table><thead><tr><th>RANK</th><th>PLAYER</th><th>UID</th><th>GROUP</th><th>GLORY</th></tr></thead><tbody id="leaderboard"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody></table></div>
-    </section>
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[c]));
+}
 
-    <div class="groups">
-      <section class="panel"><p class="eyebrow">SQUAD ONE</p><h3>GROUP 1</h3><div id="group1" class="player-list"></div></section>
-      <section class="panel"><p class="eyebrow">SQUAD TWO</p><h3>GROUP 2</h3><div id="group2" class="player-list"></div></section>
-    </div>
+async function load() {
+  try {
+    const res = await fetch("/api/data");
+    const data = await res.json();
+    const players = data.players || [];
+    const sorted = [...players].sort((a,b) => Number(b.glory)-Number(a.glory));
 
-    <section class="panel admin">
-      <p class="eyebrow">ADMIN CONTROL</p><h3>CSV Glory Sync</h3>
-      <p class="muted">CSV ফাইলে name, uid, glory, group কলাম থাকতে হবে। Group হিসেবে 1 বা 2 লিখবে।</p>
-      <form id="uploadForm">
-        <label>Admin Key<input id="adminKey" type="password" autocomplete="off" placeholder="তোমার ADMIN_KEY" required></label>
-        <label>CSV File<input id="csvFile" type="file" accept=".csv,text/csv" required></label>
-        <button class="primary" type="submit">UPLOAD & SYNC GLORY</button>
-      </form>
-      <p id="message" role="status"></p>
-      <a href="/sample.csv" class="sample">Download sample CSV</a>
-    </section>
+    $("total").textContent = players.length;
+    $("g1count").textContent = players.filter(p => p.group === "Group 1").length + " / 4";
+    $("g2count").textContent = players.filter(p => p.group === "Group 2").length + " / 4";
 
-    <section class="panel">
-      <div class="section-head"><div><p class="eyebrow">RECENT CHANGES</p><h3>Glory History</h3></div></div>
-      <div id="history" class="history"><p class="empty">কোনো History নেই।</p></div>
-    </section>
-    <footer>OP GUILD • Glory Tracker • Data updates from admin CSV uploads</footer>
-  </main>
-  <script src="/app.js"></script>
-</body>
-</html>
+    if ($("totalGlory")) {
+      $("totalGlory").textContent = fmt(players.reduce((s,p) => s + Number(p.glory || 0), 0));
+    }
+
+    $("leaderboard").innerHTML = sorted.length
+      ? sorted.map((p,i) => `<tr><td class="rank">#${i+1}</td><td>${esc(p.name)}</td><td>${esc(p.uid)}</td><td>${esc(p.group)}</td><td class="glory">${fmt(p.glory)}</td></tr>`).join("")
+      : '<tr><td colspan="5" class="empty">এখনও Player যোগ হয়নি।</td></tr>';
+
+    if ($("top10")) {
+      $("top10").innerHTML = sorted.slice(0,10).map((p,i) =>
+        `<div class="player"><div><strong>#${i+1} ${esc(p.name)}</strong><small>${esc(p.group)}</small></div><b>${fmt(p.glory)}</b></div>`
+      ).join("") || '<p class="empty">No players yet</p>';
+    }
+
+    for (const [group,id] of [["Group 1","group1"],["Group 2","group2"]]) {
+      const list = sorted.filter(p => p.group === group);
+      $(id).innerHTML = list.length
+        ? list.map(p => `<div class="player"><div><strong>${esc(p.name)}</strong><small>UID: ${esc(p.uid)}</small></div><b>${fmt(p.glory)}</b></div>`).join("")
+        : '<p class="empty">No players yet</p>';
+    }
+
+    const history = data.history || [];
+    $("history").innerHTML = history.length
+      ? history.slice(0,12).map(h => `<div class="history-row"><div><strong>${esc(h.name)}</strong><br><small>${esc(h.group)} • ${new Date(h.at).toLocaleString()}</small></div><div class="glory">${fmt(h.glory)}</div></div>`).join("")
+      : '<p class="empty">কোনো History নেই।</p>';
+
+  } catch(e) {
+    $("message").textContent = "Server-এর সঙ্গে যোগাযোগ করা যাচ্ছে না।";
+  }
+}
+
+$("refresh").addEventListener("click", load);
+
+$("uploadForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("message").textContent = "Uploading...";
+
+  const fd = new FormData();
+  fd.append("file", $("csvFile").files[0]);
+
+  try {
+    const res = await fetch("/api/upload", {
+      method:"POST",
+      headers:{"x-admin-key":$("adminKey").value},
+      body:fd
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.error || "Upload failed");
+
+    $("message").textContent = `সফল! ${result.updated} জন Player-এর Glory আপডেট হয়েছে।`;
+    $("csvFile").value = "";
+    await load();
+  } catch(err) {
+    $("message").textContent = err.message;
+  }
+});
+
+load();
+setInterval(load,60000);
